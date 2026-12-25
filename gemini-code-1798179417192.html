@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Japan 2027 Trip Planner</title>
+  <link
+    rel="stylesheet"
+    href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"
+  />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      display: flex;
+      height: 100vh;
+      overflow: hidden;
+      background: #0f172a;
+      color: #f8fafc;
+    }
+    #sidebar {
+      width: 390px;
+      background: #1e293b;
+      border-right: 1px solid #334155;
+      display: flex;
+      flex-direction: column;
+      z-index: 1000;
+    }
+    .header {
+      padding: 14px 16px;
+      border-bottom: 1px solid #334155;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .header h1 { font-size: 17px; }
+    .header p { font-size: 12px; color: #94a3b8; margin-top: 2px; }
+    .tabs {
+      display: flex;
+      border-bottom: 1px solid #334155;
+    }
+    .tab-btn {
+      flex: 1;
+      padding: 10px;
+      background: #1e293b;
+      color: #94a3b8;
+      border: none;
+      border-bottom: 2px solid transparent;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      color: #f8fafc;
+      border-bottom-color: #3b82f6;
+      background: #0f172a;
+    }
+    .panel {
+      flex: 1;
+      display: none;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .panel.active { display: flex; }
+    .date-strip {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding: 10px 12px;
+      border-bottom: 1px solid #334155;
+      background: #0f172a;
+    }
+    .date-pill {
+      flex: 0 0 auto;
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #cbd5e1;
+      cursor: pointer;
+      text-align: center;
+      min-width: 56px;
+    }
+    .date-pill.active {
+      background: #2563eb;
+      border-color: #60a5fa;
+      color: #ffffff;
+    }
+    .date-pill.f1 {
+      border-color: #ef4444;
+    }
+    .date-pill .d-num { font-size: 13px; font-weight: 700; display: block; }
+    .date-pill .d-city { font-size: 10px; opacity: 0.85; display: block; }
+    .day-meta {
+      padding: 12px 16px;
+      border-bottom: 1px solid #334155;
+      background: #172033;
+    }
+    .day-title { font-size: 15px; font-weight: 700; margin-bottom: 6px; }
+    .meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .wake-badge {
+      background: #f59e0b;
+      color: #0f172a;
+      font-weight: 700;
+      font-size: 12px;
+      padding: 4px 8px;
+      border-radius: 6px;
+    }
+    .stay-badge {
+      background: #15803d;
+      color: #dcfce7;
+      font-size: 12px;
+      padding: 4px 8px;
+      border-radius: 6px;
+    }
+    .scroll-area {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 16px;
+    }
+    .stop-card {
+      display: flex;
+      gap: 10px;
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 10px;
+      margin-bottom: 8px;
+      cursor: pointer;
+    }
+    .stop-card:hover { border-color: #60a5fa; }
+    .stop-card.done { opacity: 0.55; }
+    .stop-time {
+      font-size: 12px;
+      font-weight: 700;
+      color: #60a5fa;
+      min-width: 46px;
+      padding-top: 2px;
+    }
+    .stop-body { flex: 1; }
+    .stop-name { font-size: 13px; font-weight: 600; margin-bottom: 2px; }
+    .stop-note { font-size: 12px; color: #94a3b8; }
+    .stop-check {
+      margin-top: 2px;
+      width: 16px;
+      height: 16px;
+      cursor: pointer;
+    }
+    .filter-bar {
+      padding: 10px 16px;
+      border-bottom: 1px solid #334155;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    button.small-btn {
+      background: #334155;
+      color: #f8fafc;
+      border: 1px solid #475569;
+      padding: 5px 9px;
+      border-radius: 6px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    button.small-btn.active {
+      background: #2563eb;
+      border-color: #60a5fa;
+    }
+    .badge {
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 999px;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+    .badge.stay { background: #15803d; color: #dcfce7; }
+    .badge.explore { background: #c2410c; color: #ffedd5; }
+    .badge.f1 { background: #dc2626; color: #fee2e2; }
+    .badge.transit { background: #1d4ed8; color: #dbeafe; }
+    #map-wrap {
+      flex: 1;
+      position: relative;
+      height: 100%;
+    }
+    #map { width: 100%; height: 100%; }
+    .map-toggle {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      z-index: 1000;
+      display: flex;
+      gap: 6px;
+    }
+    .map-toggle button {
+      background: #0f172a;
+      color: #f8fafc;
+      border: 1px solid #475569;
+      padding: 7px 11px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+    }
+    .map-toggle button.active {
+      background: #2563eb;
+      border-color: #60a5fa;
+    }
+    .dot-pin {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: 2px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      font-weight: 700;
+      color: #ffffff;
+    }
+    @media (max-width: 780px) {
+      body { flex-direction: column; }
+      #sidebar { width: 100%; height: 52vh; border-right: none; border-bottom: 1px solid #334155; }
+      #map-wrap { height: 48vh; }
+    }
+  </style>
+</head>
+<body>
+  <aside id="sidebar">
+    <div class="header">
+      <div>
+        <h1>Japan 2027 Plan (v1)</h1>
+        <p>Apr 4 – Apr 16 • F1 Suzuka + Golden Route</p>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="days">Day Plan</button>
+      <button class="tab-btn" data-tab="explore">Explore List</button>
+    </div>
+
+    <section id="panel-days" class="panel active">
+      <div class="date-strip" id="date-strip"></div>
+      <div class="day-meta" id="day-meta"></div>
+      <div class="scroll-area" id="day-stops"></div>
+    </section>
+
+    <section id="panel-explore" class="panel">
+      <div class="filter-bar" id="city-filters">
+        <button class="small-btn active" data-city="All">All</button>
+        <button class="small-btn" data-city="Tokyo">Tokyo</button>
+        <button class="small-btn" data-city="Nagoya">Nagoya/Suzuka</button>
+        <button class="small-btn" data-city="Kyoto">Kyoto</button>
+        <button class="small-btn" data-city="Osaka">Osaka</button>
+      </div>
+      <div class="scroll-area" id="explore-list"></div>
+    </section>
+  </aside>
+
+  <main id="map-wrap">
+    <div class="map-toggle">
+      <button id="btn-mode-day" class="active">Selected Day</button>
+      <button id="btn-mode-all">Show All Pins</button>
+    </div>
+    <div id="map"></div>
+  </main>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+  <script>
+    // =========================================================================
+    // TRIP_DATA: Edit this block in future iterations to update your trip.
+    // =========================================================================
+    const TRIP_DATA = {
+      places: {
+        shinjuku_stay: { name: "Stay: Shinjuku Area", city: "Tokyo", cat: "stay", lat: 35.6938, lng: 139.7034, note: "Main Tokyo base. Fast train links." },
+        omoide: { name: "Omoide Yokocho", city: "Tokyo", cat: "explore", lat: 35.6930, lng: 139.6995, note: "Narrow food alley for night 1 dinner." },
+        meiji: { name: "Meiji Jingu Shrine", city: "Tokyo", cat: "explore", lat: 35.6764, lng: 139.6993, note: "Quiet forest shrine next to Harajuku." },
+        shibuya: { name: "Shibuya Crossing & Sky", city: "Tokyo", cat: "explore", lat: 35.6595, lng: 139.7004, note: "Book sunset slot for Shibuya Sky." },
+        sensoji: { name: "Senso-ji Temple", city: "Tokyo", cat: "explore", lat: 35.7148, lng: 139.7967, note: "Go before 08:30 to beat tour buses." },
+        ueno: { name: "Ueno Park", city: "Tokyo", cat: "explore", lat: 35.7140, lng: 139.7741, note: "Great spot for late cherry blossoms." },
+        akihabara: { name: "Akihabara", city: "Tokyo", cat: "explore", lat: 35.7023, lng: 139.7745, note: "Anime, arcades, and tech stores." },
+        teamlab: { name: "teamLab Planets", city: "Tokyo", cat: "explore", lat: 35.6491, lng: 139.7897, note: "Digital art museum. Book tickets early." },
+        ginza: { name: "Ginza", city: "Tokyo", cat: "explore", lat: 35.6717, lng: 139.7649, note: "Shopping, flagship stores, and ramen." },
+
+        nagoya_stay: { name: "Stay: Nagoya Station", city: "Nagoya", cat: "stay", lat: 35.1709, lng: 136.8815, note: "Walk to Shinkansen and Kintetsu trains." },
+        nagoya_castle: { name: "Nagoya Castle", city: "Nagoya", cat: "explore", lat: 35.1856, lng: 136.8991, note: "Historic castle and garden walk." },
+        suzuka: { name: "Suzuka Circuit (F1)", city: "Nagoya", cat: "f1", lat: 34.8431, lng: 136.5410, note: "Take Kintetsu train to Shiroko + shuttle bus." },
+
+        kyoto_stay: { name: "Stay: Kawaramachi / Gion", city: "Kyoto", cat: "stay", lat: 35.0037, lng: 135.7685, note: "Walk to food and evening streets." },
+        nishiki: { name: "Nishiki Market", city: "Kyoto", cat: "explore", lat: 35.0050, lng: 135.7649, note: "Covered street food market." },
+        gion: { name: "Gion District", city: "Kyoto", cat: "explore", lat: 35.0037, lng: 135.7786, note: "Old wooden streets. Best at dusk." },
+        fushimi: { name: "Fushimi Inari Shrine", city: "Kyoto", cat: "explore", lat: 34.9671, lng: 135.7727, note: "Red gates hike. Start before 07:00." },
+        kiyomizu: { name: "Kiyomizu-dera Temple", city: "Kyoto", cat: "explore", lat: 34.9949, lng: 135.7850, note: "Hilltop temple with city views." },
+        arashiyama: { name: "Arashiyama Bamboo Grove", city: "Kyoto", cat: "explore", lat: 35.0170, lng: 135.6713, note: "Bamboo forest and river bridge." },
+
+        osaka_stay: { name: "Stay: Namba Area", city: "Osaka", cat: "stay", lat: 34.6659, lng: 135.5013, note: "Direct train link to Kansai Airport." },
+        dotonbori: { name: "Dotonbori", city: "Osaka", cat: "explore", lat: 34.6687, lng: 135.5013, note: "Neon signs, takoyaki, and night food." },
+        osaka_castle: { name: "Osaka Castle", city: "Osaka", cat: "explore", lat: 34.6873, lng: 135.5262, note: "Castle park and museum." },
+        kuromon: { name: "Kuromon Market", city: "Osaka", cat: "explore", lat: 34.6654, lng: 135.5063, note: "Fresh street snacks for lunch." },
+        kix: { name: "Kansai Airport (KIX)", city: "Osaka", cat: "transit", lat: 34.4347, lng: 135.2441, note: "Nankai Rapi:t train from Namba (40 mins)." }
+      },
+      days: [
+        {
+          id: "d1", date: "Apr 4", shortCity: "Tokyo", title: "Day 1: Arrive in Tokyo",
+          wakeUp: "Flight Day", stay: "Shinjuku",
+          stops: [
+            { time: "15:00", placeId: "shinjuku_stay", note: "Check in, get IC card (Suica), rest." },
+            { time: "19:00", placeId: "omoide", note: "Easy walk and dinner near hotel." }
+          ]
+        },
+        {
+          id: "d2", date: "Apr 5", shortCity: "Tokyo", title: "Day 2: West Tokyo",
+          wakeUp: "08:00", stay: "Shinjuku",
+          stops: [
+            { time: "09:30", placeId: "meiji", note: "Morning walk through shrine forest." },
+            { time: "16:30", placeId: "shibuya", note: "Shibuya Crossing + sunset at Shibuya Sky." }
+          ]
+        },
+        {
+          id: "d3", date: "Apr 6", shortCity: "Tokyo", title: "Day 3: Old Tokyo & Tech",
+          wakeUp: "07:00", stay: "Shinjuku",
+          stops: [
+            { time: "08:00", placeId: "sensoji", note: "Early visit before crowds arrive." },
+            { time: "11:30", placeId: "ueno", note: "Park walk and lunch." },
+            { time: "15:00", placeId: "akihabara", note: "Tech shops and arcades." }
+          ]
+        },
+        {
+          id: "d4", date: "Apr 7", shortCity: "Tokyo", title: "Day 4: Art & Shopping",
+          wakeUp: "08:30", stay: "Shinjuku",
+          stops: [
+            { time: "10:00", placeId: "teamlab", note: "2 hours inside digital art museum." },
+            { time: "14:00", placeId: "ginza", note: "Shopping, coffee, and pack for Nagoya." }
+          ]
+        },
+        {
+          id: "d5", date: "Apr 8", shortCity: "Nagoya", title: "Day 5: Train to Nagoya",
+          wakeUp: "08:00", stay: "Nagoya Station",
+          stops: [
+            { time: "10:30", placeId: "nagoya_stay", note: "Shinkansen from Tokyo (1h 40m). Drop bags." },
+            { time: "14:30", placeId: "nagoya_castle", note: "Easy afternoon walk. Sleep early for F1." }
+          ]
+        },
+        {
+          id: "d6", date: "Apr 9", shortCity: "F1 Fri", title: "Day 6: F1 Practice & Sprint Quali",
+          wakeUp: "07:00", stay: "Nagoya Station", isF1: true,
+          stops: [
+            { time: "08:00", placeId: "nagoya_stay", note: "Board Kintetsu train to Shiroko Station." },
+            { time: "11:30", placeId: "suzuka", note: "F1 Free Practice 1 (11:30 – 12:30)." },
+            { time: "15:30", placeId: "suzuka", note: "F1 Sprint Qualifying (15:30 – 16:30)." }
+          ]
+        },
+        {
+          id: "d7", date: "Apr 10", shortCity: "F1 Sat", title: "Day 7: F1 Sprint & Qualifying",
+          wakeUp: "06:30", stay: "Nagoya Station", isF1: true,
+          stops: [
+            { time: "07:30", placeId: "nagoya_stay", note: "Early train to beat Saturday track queues." },
+            { time: "11:00", placeId: "suzuka", note: "F1 Sprint Race (11:00 – 11:44)." },
+            { time: "15:00", placeId: "suzuka", note: "F1 Qualifying (15:00 – 16:00)." }
+          ]
+        },
+        {
+          id: "d8", date: "Apr 11", shortCity: "F1 Sun", title: "Day 8: F1 Japanese Grand Prix",
+          wakeUp: "06:30", stay: "Nagoya Station", isF1: true,
+          stops: [
+            { time: "07:30", placeId: "nagoya_stay", note: "Train to Suzuka. Gates open at 08:00." },
+            { time: "15:00", placeId: "suzuka", note: "Main Race Start at 15:00. Expect slow train back." }
+          ]
+        },
+        {
+          id: "d9", date: "Apr 12", shortCity: "Kyoto", title: "Day 9: Train to Kyoto",
+          wakeUp: "08:30", stay: "Kawaramachi / Gion",
+          stops: [
+            { time: "10:30", placeId: "kyoto_stay", note: "Shinkansen to Kyoto (35 mins). Drop bags." },
+            { time: "13:00", placeId: "nishiki", note: "Lunch snacks at Nishiki Market." },
+            { time: "17:30", placeId: "gion", note: "Evening walk through old Kyoto streets." }
+          ]
+        },
+        {
+          id: "d10", date: "Apr 13", shortCity: "Kyoto", title: "Day 10: Shrines & Temples",
+          wakeUp: "05:45", stay: "Kawaramachi / Gion",
+          stops: [
+            { time: "06:45", placeId: "fushimi", note: "Early start for empty red-gate photos." },
+            { time: "11:00", placeId: "kiyomizu", note: "Hilltop temple and old shopping lanes." }
+          ]
+        },
+        {
+          id: "d11", date: "Apr 14", shortCity: "Osaka", title: "Day 11: Bamboo Grove -> Osaka",
+          wakeUp: "06:30", stay: "Namba",
+          stops: [
+            { time: "07:30", placeId: "arashiyama", note: "Walk bamboo grove early." },
+            { time: "14:00", placeId: "osaka_stay", note: "Short train to Osaka. Check in." },
+            { time: "18:30", placeId: "dotonbori", note: "Street food dinner under neon lights." }
+          ]
+        },
+        {
+          id: "d12", date: "Apr 15", shortCity: "Osaka", title: "Day 12: Osaka Food & Sights",
+          wakeUp: "08:30", stay: "Namba",
+          stops: [
+            { time: "10:00", placeId: "osaka_castle", note: "Morning walk in castle grounds." },
+            { time: "13:00", placeId: "kuromon", note: "Lunch at Kuromon Market + souvenir shopping." }
+          ]
+        },
+        {
+          id: "d13", date: "Apr 16", shortCity: "Fly Home", title: "Day 13: Departure",
+          wakeUp: "07:30", stay: "Flight Home",
+          stops: [
+            { time: "09:30", placeId: "osaka_stay", note: "Check out and head to Namba Station." },
+            { time: "11:00", placeId: "kix", note: "Arrive at airport 3 hours before flight." }
+          ]
+        }
+      ]
+    };
+
+    const COLORS = { stay: "#22c55e", explore: "#f97316", f1: "#ef4444", transit: "#3b82f6" };
+    const DONE_KEY = "japan_2027_done_stops_v1";
+
+    let doneMap = JSON.parse(localStorage.getItem(DONE_KEY) || "{}");
+    let selectedDayId = TRIP_DATA.days[0].id;
+    let mapMode = "day"; // "day" or "all"
+    let cityFilter = "All";
+    let layerGroup = L.layerGroup();
+    let markersByPlace = {};
+
+    const map = L.map("map").setView([35.2, 137.5], 7);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: "&copy; OpenStreetMap contributors"
+    }).addTo(map);
+    layerGroup.addTo(map);
+
+    function esc(s) {
+      return String(s).replace(/[&<>"']/g, (m) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[m]));
+    }
+
+    function makeIcon(cat, num) {
+      return L.divIcon({
+        className: "",
+        html: `<div class="dot-pin" style="background:${COLORS[cat] || "#3b82f6"}">${num || ""}</div>`,
+        iconSize: [18, 18],
+        iconAnchor: [9, 9]
+      });
+    }
+
+    function renderDateStrip() {
+      const strip = document.getElementById("date-strip");
+      strip.innerHTML = "";
+      TRIP_DATA.days.forEach((d) => {
+        const btn = document.createElement("button");
+        btn.className = "date-pill" + (d.id === selectedDayId ? " active" : "") + (d.isF1 ? " f1" : "");
+        btn.innerHTML = `<span class="d-num">${esc(d.date)}</span><span class="d-city">${esc(d.shortCity)}</span>`;
+        btn.onclick = () => {
+          selectedDayId = d.id;
+          mapMode = "day";
+          updateMapModeButtons();
+          renderAll();
+        };
+        strip.appendChild(btn);
+      });
+    }
+
+    function renderSelectedDay() {
+      const day = TRIP_DATA.days.find((d) => d.id === selectedDayId);
+      const meta = document.getElementById("day-meta");
+      meta.innerHTML = `
+        <div class="day-title">${esc(day.date)} — ${esc(day.title)}</div>
+        <div class="meta-row">
+          <span class="wake-badge">Wake up: ${esc(day.wakeUp)}</span>
+          <span class="stay-badge">Stay: ${esc(day.stay)}</span>
+        </div>
+      `;
+
+      const list = document.getElementById("day-stops");
+      list.innerHTML = "";
+      day.stops.forEach((s, idx) => {
+        const p = TRIP_DATA.places[s.placeId];
+        const key = `${day.id}_${idx}`;
+        const isDone = !!doneMap[key];
+
+        const card = document.createElement("div");
+        card.className = "stop-card" + (isDone ? " done" : "");
+        card.innerHTML = `
+          <input type="checkbox" class="stop-check" ${isDone ? "checked" : ""} />
+          <div class="stop-time">${esc(s.time)}</div>
+          <div class="stop-body">
+            <div class="stop-name">${esc(p.name)}</div>
+            <div class="stop-note">${esc(s.note)}</div>
+          </div>
+        `;
+
+        card.querySelector(".stop-check").onclick = (e) => {
+          e.stopPropagation();
+          doneMap[key] = e.target.checked;
+          localStorage.setItem(DONE_KEY, JSON.stringify(doneMap));
+          renderSelectedDay();
+        };
+
+        card.onclick = () => focusPlace(s.placeId);
+        list.appendChild(card);
+      });
+    }
+
+    function renderExploreList() {
+      const list = document.getElementById("explore-list");
+      list.innerHTML = "";
+      Object.entries(TRIP_DATA.places).forEach(([id, p]) => {
+        if (cityFilter !== "All" && p.city !== cityFilter) return;
+        const card = document.createElement("div");
+        card.className = "stop-card";
+        card.innerHTML = `
+          <div class="stop-body">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:3px;">
+              <span class="stop-name">${esc(p.name)}</span>
+              <span class="badge ${p.cat}">${esc(p.cat)}</span>
+            </div>
+            <div class="stop-note">${esc(p.city)} • ${esc(p.note)}</div>
+          </div>
+        `;
+        card.onclick = () => {
+          mapMode = "all";
+          updateMapModeButtons();
+          renderMap();
+          focusPlace(id);
+        };
+        list.appendChild(card);
+      });
+    }
+
+    function renderMap() {
+      layerGroup.clearLayers();
+      markersByPlace = {};
+
+      if (mapMode === "day") {
+        const day = TRIP_DATA.days.find((d) => d.id === selectedDayId);
+        const coords = [];
+        const seen = new Set();
+
+        day.stops.forEach((s, idx) => {
+          const p = TRIP_DATA.places[s.placeId];
+          coords.push([p.lat, p.lng]);
+          if (seen.has(s.placeId)) return;
+          seen.add(s.placeId);
+
+          const m = L.marker([p.lat, p.lng], { icon: makeIcon(p.cat, idx + 1) })
+            .bindPopup(`<strong>${esc(s.time)} • ${esc(p.name)}</strong><br/>${esc(s.note)}`)
+            .addTo(layerGroup);
+          markersByPlace[s.placeId] = m;
+        });
+
+        if (coords.length > 1) {
+          L.polyline(coords, { color: "#60a5fa", weight: 3, dashArray: "6, 8" }).addTo(layerGroup);
+        }
+        if (coords.length === 1) {
+          map.setView(coords[0], 13);
+        } else if (coords.length > 1) {
+          map.fitBounds(coords, { padding: [50, 50], maxZoom: 13 });
+        }
+      } else {
+        const coords = [];
+        Object.entries(TRIP_DATA.places).forEach(([id, p]) => {
+          coords.push([p.lat, p.lng]);
+          const m = L.marker([p.lat, p.lng], { icon: makeIcon(p.cat, "") })
+            .bindPopup(`<strong>${esc(p.name)}</strong><br/>${esc(p.note)}`)
+            .addTo(layerGroup);
+          markersByPlace[id] = m;
+        });
+        map.fitBounds(coords, { padding: [40, 40] });
+      }
+    }
+
+    function focusPlace(placeId) {
+      const p = TRIP_DATA.places[placeId];
+      if (!p) return;
+      map.flyTo([p.lat, p.lng], 14, { duration: 0.7 });
+      if (markersByPlace[placeId]) {
+        markersByPlace[placeId].openPopup();
+      }
+    }
+
+    function updateMapModeButtons() {
+      document.getElementById("btn-mode-day").classList.toggle("active", mapMode === "day");
+      document.getElementById("btn-mode-all").classList.toggle("active", mapMode === "all");
+    }
+
+    function renderAll() {
+      renderDateStrip();
+      renderSelectedDay();
+      renderExploreList();
+      renderMap();
+    }
+
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.onclick = () => {
+        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".panel").forEach((p) => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById("panel-" + btn.dataset.tab).classList.add("active");
+      };
+    });
+
+    document.querySelectorAll("#city-filters button").forEach((btn) => {
+      btn.onclick = () => {
+        document.querySelectorAll("#city-filters button").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        cityFilter = btn.dataset.city;
+        renderExploreList();
+      };
+    });
+
+    document.getElementById("btn-mode-day").onclick = () => {
+      mapMode = "day";
+      updateMapModeButtons();
+      renderMap();
+    };
+
+    document.getElementById("btn-mode-all").onclick = () => {
+      mapMode = "all";
+      updateMapModeButtons();
+      renderMap();
+    };
+
+    renderAll();
+  </script>
+</body>
+</html>
